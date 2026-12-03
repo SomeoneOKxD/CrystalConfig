@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Add CrystalConfig to your mod
-description: Official JitPack dependency and Fabric metadata setup for using CrystalConfig from another mod.
+description: Official JitPack dependency, optional Maven Local development, and Fabric metadata setup for using CrystalConfig from another mod.
 ---
 
 # Add CrystalConfig to your mod
@@ -22,7 +22,7 @@ com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.2:<version>
 com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:<version>
 ```
 
-Replace `<version>` with an official release tag from `SomeoneOKxD/CrystalConfig`, for example `v1.4`, and choose the artifact matching your Minecraft version. The unqualified `CrystalConfig:<version>` coordinate remains a compatibility alias for Minecraft 26.1. Do not use forked repositories, mirrored repositories, alternate Maven repositories, or alternate JitPack coordinates.
+Replace `<version>` with an official release tag from `SomeoneOKxD/CrystalConfig`, for example `v1.4`, and choose the artifact matching your Minecraft version. The unqualified `CrystalConfig:<version>` coordinate remains a compatibility alias for Minecraft 26.1. For public releases, do not use forked repositories, mirrored repositories, alternate Maven repositories, or alternate JitPack coordinates.
 
 The project targets Minecraft `26.1`, `26.2`, and `26.3`. CrystalConfig requires Fabric Loader `0.18.5` or newer on 26.1 and `0.19.5` or newer on 26.2/26.3.
 
@@ -46,6 +46,14 @@ dependencies {
     // Or CrystalConfig-26.2 / CrystalConfig-26.3 for those Minecraft versions.
 }
 ```
+
+For Minecraft 26.1+, use `implementation(...)` with Fabric Loom's no-remap plugin. The older `modImplementation(...)` convention applies to remapping-based projects.
+
+## Testing a local CrystalConfig build
+
+When developing CrystalConfig itself or testing an unpublished change, `publishModToMavenLocal` publishes the same Maven coordinates as JitPack, including the `v` version prefix. There is no need to change your dependency declaration or create a release tag.
+
+Follow [Local development with Maven Local]({{ '/pages/distribution/' | relative_url }}#local-development-with-maven-local) to opt in to local resolution in your consuming Gradle build. Keep official JitPack resolution as the default for public releases.
 
 ## Fabric metadata
 

@@ -39,6 +39,8 @@ final class FabricUiRenderBackend implements MinecraftUiAdapter<GuiGraphicsExtra
     private boolean recording;
     private boolean replaying;
     private boolean cachedFrameValid;
+    private long cachedFontEpoch;
+    private long recordingFontEpoch;
     private final List<RenderOp> cachedOps = new ArrayList<>(512);
     private final List<RenderOp> frameOps = new ArrayList<>(512);
     private final Map<TextureRef, Identifier> textureIdentifiers = new HashMap<>(16);
@@ -66,10 +68,11 @@ final class FabricUiRenderBackend implements MinecraftUiAdapter<GuiGraphicsExtra
     }
 
     public boolean hasCachedFrame() {
-        return cachedFrameValid;
+        return cachedFrameValid && cachedFontEpoch == MsdfTextRenderer.resourceEpoch();
     }
 
     public void recordNextFrame() {
+        recordingFontEpoch = MsdfTextRenderer.resourceEpoch();
         recording = true;
         frameOps.clear();
     }
@@ -150,6 +153,7 @@ final class FabricUiRenderBackend implements MinecraftUiAdapter<GuiGraphicsExtra
             cachedOps.clear();
             cachedOps.addAll(frameOps);
             frameOps.clear();
+            cachedFontEpoch = recordingFontEpoch;
             cachedFrameValid = true;
             recording = false;
         }

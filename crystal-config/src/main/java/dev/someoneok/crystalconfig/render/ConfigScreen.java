@@ -1,7 +1,9 @@
 package dev.someoneok.crystalconfig.render;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.someoneok.crystalconfig.input.Modifiers;
 import dev.someoneok.crystalconfig.minecraft.MinecraftUiController;
+import dev.someoneok.crystalconfig.render.text.MsdfTextRenderer;
 import dev.someoneok.crystalconfig.ui.UiRoot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,6 +32,7 @@ public final class ConfigScreen extends Screen {
     private int lastRenderHeight = -1;
     private float lastRenderScale = Float.NaN;
     private long lastSettingsVersion = Long.MIN_VALUE;
+    private long lastFontEpoch = Long.MIN_VALUE;
     private boolean forceCustomRenderNextFrame = true;
     //? if >=26.3 {
     /*private boolean sdlTextInputFocused;
@@ -70,6 +73,12 @@ public final class ConfigScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
         super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
         fabricAdapter.viewport(width, height, 1.0f);
+        long fontEpoch = MsdfTextRenderer.resourceEpoch();
+        if (fontEpoch != lastFontEpoch) {
+            controller.root().root().markLayoutDirty();
+            forceCustomRenderNextFrame = true;
+            lastFontEpoch = fontEpoch;
+        }
 
         if (mouseX != lastMouseX || mouseY != lastMouseY) {
             controller.mouseMoved(mouseX, mouseY);
@@ -141,17 +150,23 @@ public final class ConfigScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         forceCustomRenderNextFrame = true;
         forceCustomRenderFrames = Math.max(forceCustomRenderFrames, 3);
+        int modifiers = MinecraftInputCompat.modifiers(event.modifiers());
+        int keyCode = MinecraftInputCompat.keyboardKey(event.key());
+        if (controller.root().hasActiveTextInput()
+                && (Modifiers.has(modifiers, Modifiers.CTRL) || Modifiers.has(modifiers, Modifiers.SUPER))) {
+            //? if >=26.3 {
+            /*keyCode = MinecraftInputCompat.textShortcutKey(event.key(), event.keycode());
+            *///?}
+        }
         //? if >=26.3 {
-        /*int keyCode = MinecraftInputCompat.keyboardKey(event.key(), event.keycode());
-        int scanCode = event.key();
+        /*int scanCode = event.key();
         *///?} else {
-        int keyCode = event.key();
         int scanCode = event.scancode();
         //?}
         boolean consumed = controller.keyPressed(
                 keyCode,
                 scanCode,
-                MinecraftInputCompat.modifiers(event.modifiers()),
+                modifiers,
                 InputConstants.getKey(event).getDisplayName().getString()
         );
         syncTextInputFocus();

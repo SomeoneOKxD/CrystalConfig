@@ -142,7 +142,8 @@ public class KeybindSelector extends Component {
             return true;
         }
 
-        value.set(Keybind.glfwKey(event.keyCode, event.displayName));
+        if (!KeybindUtils.isKey(event.keyCode)) return true;
+        value.set(Keybind.glfwKey(event.keyCode));
         recording = false;
         return true;
     }

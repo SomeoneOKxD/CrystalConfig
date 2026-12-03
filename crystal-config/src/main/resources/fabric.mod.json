@@ -15,6 +15,7 @@
       "dev.someoneok.crystalconfig.CrystalConfig"
     ]
   },
+  "mixins": ["crystalconfig.mixins.json"],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "~${minecraft_version}"

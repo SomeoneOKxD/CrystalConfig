@@ -36,7 +36,7 @@ tasks.register('buildModWithSources') {
 
 tasks.register('publishModToMavenLocal') {
     group = 'publishing'
-    description = 'Publishes every supported CrystalConfig Minecraft version to Maven Local.'
+    description = 'Publishes every supported CrystalConfig Minecraft version to Maven Local using the official JitPack coordinates.'
     dependsOn crystalConfigVersions.collect { version -> ":crystal-config:${version}:publishToMavenLocal" }
 }
 
@@ -45,4 +45,30 @@ tasks.register('buildConfigTester') {
     group = 'build'
     description = 'Build and collect 26.1, 26.2, and 26.3 CrystalConfig tester jars.'
     dependsOn crystalConfigVersions.collect { version -> ":config-tester:${version}:buildAndCollect" }
+}
+
+// One owner of the shared assets, independent of the Stonecutter version nodes.
+def msdfWindows = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).startsWith('windows')
+def msdfPython = providers.gradleProperty('msdfPython').orElse(msdfWindows ? 'python' : 'python3')
+def msdfScript = file('tools/regenerate_msdf_fonts.py')
+def msdfGenerator = file('tools/msdf-atlas-gen/' + (msdfWindows ? 'msdf-atlas-gen.exe' : 'msdf-atlas-gen'))
+def msdfAssets = file('crystal-config/src/main/resources/assets/crystalconfig')
+
+tasks.register('generateMsdfFonts', Exec) {
+    group = 'crystalconfig'
+    description = 'Generates and losslessly optimizes the shared font atlas for every Minecraft version.'
+    inputs.file(msdfGenerator)
+    inputs.file(msdfScript)
+    inputs.file('tools/fonts/requirements.txt')
+    inputs.files(fileTree('tools/fonts/source') { include '*.ttf' })
+    inputs.files(fileTree('tools/fonts/charset') { include '*.charset' })
+    inputs.property('msdfPython', msdfPython)
+    outputs.files(new File(msdfAssets, 'msdf/shared.json'), new File(msdfAssets, 'textures/msdf/shared.png'))
+    commandLine msdfPython.get(), msdfScript.absolutePath, '--generator', msdfGenerator.absolutePath
+}
+
+tasks.register('verifyMsdfFonts', Exec) {
+    group = 'verification'
+    description = 'Checks the committed shared font assets (no generator or pip dependencies).'
+    commandLine msdfPython.get(), msdfScript.absolutePath, '--verify-only'
 }

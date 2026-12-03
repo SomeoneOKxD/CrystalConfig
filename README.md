@@ -43,7 +43,7 @@ Project defaults are defined in `gradle.properties`; the Minecraft targets are d
 ```properties
 loom_version=1.18.3
 shadow_version=8.3.11
-mod_version=1.4
+mod_version=1.5
 maven_group=dev.someoneok
 archives_base_name=crystal-config
 ```
@@ -73,7 +73,7 @@ dependencies {
 }
 ```
 
-Replace `<version>` with an official CrystalConfig release tag from the repository, for example `v1.4`. One release tag contains all supported Minecraft builds. JitPack uses the `com.github.SomeoneOKxD.CrystalConfig` group for version-specific modules; the legacy `com.github.SomeoneOKxD:CrystalConfig` publication remains a 26.1 compatibility alias. Do not use forked repositories, mirrored repositories, alternate Maven repositories, or alternate JitPack coordinates.
+Replace `<version>` with an official CrystalConfig release tag from the repository, for example `v1.5`. One release tag contains all supported Minecraft builds. JitPack uses the `com.github.SomeoneOKxD.CrystalConfig` group for version-specific modules; the legacy `com.github.SomeoneOKxD:CrystalConfig` publication remains a 26.1 compatibility alias. Do not use forked repositories, mirrored repositories, alternate Maven repositories, or alternate JitPack coordinates.
 
 When CrystalConfig is a separate runtime dependency, also add `crystalconfig` to your mod's `fabric.mod.json` dependencies. See [Official Distribution](docs/DISTRIBUTION.md) for the official artifact details.
 
@@ -85,7 +85,9 @@ Build the distributable mod jar and combined sources jar:
 ./gradlew buildModWithSources
 ```
 
-The outputs for all supported Minecraft versions are collected in `crystal-config/build/libs/`. Each Stonecutter node produces a shaded mod jar plus a combined sources jar. Run `python3 tools/verify_release_artifacts.py --mod-version 1.3` to check the shaded classes, metadata, bundled version-specific resources, and sources jars. CI also compiles/links all six GLSL programs with `glslangValidator`. Real in-game rendering still needs the manual test checklist in [Official Distribution](docs/DISTRIBUTION.md) before a release is tagged.
+The outputs for all supported Minecraft versions are collected in `crystal-config/build/libs/`. Each Stonecutter node produces a shaded mod jar plus a combined sources jar. Run `python3 tools/verify_release_artifacts.py` to check the shaded classes, metadata, bundled version-specific resources, and sources jars. CI also compiles/links all six GLSL programs with `glslangValidator`. Real in-game rendering still needs the manual test checklist in [Official Distribution](docs/DISTRIBUTION.md) before a release is tagged.
+
+For local development in a consuming mod, `./gradlew publishModToMavenLocal` installs the shaded jars and sources under the same official Maven coordinates, with version `v<mod_version>`. Enable a group-filtered `mavenLocal()` repository before JitPack in the consuming build when testing locally. See [local development](docs/DISTRIBUTION.md#local-development-with-maven-local) for the commands and verification steps.
 
 A full Gradle build is still available when you want every standard verification task:
 
@@ -93,13 +95,14 @@ A full Gradle build is still available when you want every standard verification
 ./gradlew build
 ```
 
-To generate MSDF font atlases from local TTF files:
+To regenerate and losslessly optimize the shared MSDF atlas and pair kerning from local TTF files (only needed when fonts/charsets change):
 
 ```bash
-./gradlew :crystal-config:26.1:generateMsdfFonts
+python3 -m pip install -r tools/fonts/requirements.txt
+./gradlew generateMsdfFonts
 ```
 
-See `docs/MSDF_FONT_PIPELINE.md` for the expected font file names and `msdf-atlas-gen` location.
+The committed optimized assets are sufficient for normal builds. See `docs/MSDF_FONT_PIPELINE.md` for Windows commands, font input locations and standalone generation/verification.
 
 ## Basic usage
 

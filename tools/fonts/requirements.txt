@@ -1,0 +1,3 @@
+fonttools==4.69.1
+Pillow
+zopfli

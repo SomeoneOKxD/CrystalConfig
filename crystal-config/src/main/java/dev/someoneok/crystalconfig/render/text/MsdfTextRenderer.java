@@ -4,193 +4,116 @@ import dev.someoneok.crystalconfig.render.ColorRGBA;
 import dev.someoneok.crystalconfig.render.TextMetrics;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class MsdfTextRenderer {
-    private static final int METRICS_CACHE_LIMIT = 512;
-    private static MsdfTextRenderer INSTANCE;
+    private static final int LAYOUT_CACHE_LIMIT = 512;
+    private static final int MAX_CACHED_TEXT_LENGTH = 256;
+    private static final int LAYOUT_CACHE_CHAR_BUDGET = 32768;
+    private static final AtomicLong RESOURCE_EPOCH = new AtomicLong();
+    private static final MsdfTextRenderer INSTANCE = new MsdfTextRenderer();
 
-    private final MsdfFont regular;
-    private final MsdfFont medium;
-    private final MsdfFont semibold;
-    private final MsdfFont fallbackSymbols;
-    private final MsdfFont mediaBrands;
-    private final Map<MetricsKey, TextMetrics> metricsCache = new LinkedHashMap<>(METRICS_CACHE_LIMIT, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<MetricsKey, TextMetrics> eldest) {
-            return size() > METRICS_CACHE_LIMIT;
+    private FontState state;
+
+    private MsdfTextRenderer() {}
+
+    public static MsdfTextRenderer get() { return INSTANCE; }
+
+    public static void invalidateResources() { RESOURCE_EPOCH.incrementAndGet(); }
+
+    public static long resourceEpoch() { return RESOURCE_EPOCH.get(); }
+
+    private FontState state() {
+        long epoch = RESOURCE_EPOCH.get();
+        if (state == null || state.epoch != epoch) {
+            FontState loaded = new FontState(epoch);
+            MsdfTextRunRenderState.clearTextureSetups();
+            state = loaded;
         }
-    };
-
-    private MsdfTextRenderer() {
-        this.regular = MsdfFont.load("regular");
-        this.medium = MsdfFont.load("medium");
-        this.semibold = MsdfFont.load("semibold");
-        this.fallbackSymbols = MsdfFont.load("fallback-symbols");
-        this.mediaBrands = MsdfFont.tryLoad("media-brands").orElse(null);
-    }
-
-    public static MsdfTextRenderer get() {
-        if (INSTANCE == null) INSTANCE = new MsdfTextRenderer();
-        return INSTANCE;
+        return state;
     }
 
     public TextMetrics measureText(String text, float fontSize, String fontFace) {
-        String safe = text == null ? "" : text;
-        MsdfFont font = selectFont(fontFace);
-        MetricsKey key = new MetricsKey(safe, fontSize, font);
-        TextMetrics cached = metricsCache.get(key);
-        if (cached != null) return cached;
-
-        float width = 0.0f;
-        for (int i = 0, len = safe.length(); i < len; ) {
-            int cp = safe.codePointAt(i);
-            if (cp == '\n') break;
-            i += Character.charCount(cp);
-            ResolvedGlyph resolved = resolveGlyph(font, cp);
-            if (resolved != null) width += resolved.glyph().advance() * fontSize;
-        }
-
-        TextMetrics metrics = new TextMetrics(width, font.lineHeight() * fontSize);
-        metricsCache.put(key, metrics);
-        return metrics;
+        FontState fonts = state();
+        MsdfTextLayout layout = fonts.layout(text == null ? "" : text, fonts.select(fontFace));
+        return new TextMetrics(layout.width() * fontSize, layout.height() * fontSize);
     }
 
     public void drawText(GuiGraphicsExtractor graphics, String text, float x, float y, float fontSize, String fontFace, ColorRGBA color, float opacity, boolean shadow) {
-        if (text == null || text.isEmpty() || opacity <= 0.0f || color.a() == 0) return;
+        if (text == null || text.isEmpty() || opacity <= 0.0f || color.a() == 0
+                || !Float.isFinite(fontSize) || fontSize <= 0.0f) return;
 
-        MsdfFont font = selectFont(fontFace);
+        FontState fonts = state();
+        MsdfTextLayout layout = fonts.layout(text, fonts.select(fontFace));
+        MsdfTextLayout.Run run = layout.run();
+        if (run == null) return;
+
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         int argb = color.multiplyAlpha(opacity).toArgb();
-
         if (shadow) {
-            float shadowOffset = 1.0f;
             int a = (argb >>> 24) & 0xFF;
             int r = Math.round(((argb >>> 16) & 0xFF) * 0.25f);
             int g = Math.round(((argb >>> 8) & 0xFF) * 0.25f);
             int b = Math.round((argb & 0xFF) * 0.25f);
-            int shadowColor =
-                    (a << 24) |
-                            (r << 16) |
-                            (g << 8) |
-                            b;
-
-            drawLine(
-                    graphics,
-                    font,
-                    text,
-                    x + shadowOffset,
-                    y + shadowOffset,
-                    fontSize,
-                    shadowColor
-            );
+            int shadowColor = (a << 24) | (r << 16) | (g << 8) | b;
+            submit(graphics, run, pose, scissor, x + 1.0f, y + 1.0f, fontSize, shadowColor);
         }
-
-        drawLine(graphics, font, text, x, y, fontSize, argb);
+        submit(graphics, run, pose, scissor, x, y, fontSize, argb);
     }
 
-    private void drawLine(GuiGraphicsExtractor graphics, MsdfFont font, String text, float startX, float y, float fontSize, int color) {
-        float cursorX = startX;
-        float baselineY = y + font.ascender() * fontSize;
-        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
-        ScreenRectangle scissor = graphics.scissorStack.peek();
+    private static void submit(GuiGraphicsExtractor graphics, MsdfTextLayout.Run run, Matrix3x2f pose,
+                               ScreenRectangle scissor, float x, float y, float size, int color) {
+        graphics.guiRenderState.addGuiElement(new MsdfTextRunRenderState(pose, run, x, y, size, color, scissor));
+    }
 
-        Identifier activeTexture = null;
-        List<MsdfTextRunRenderState.GlyphQuad> run = new ArrayList<>(Math.min(96, text.length()));
+    private record LayoutKey(String text, MsdfTextLayout.Face face) {}
 
-        for (int i = 0, len = text.length(); i < len; ) {
-            int cp = text.codePointAt(i);
-            if (cp == '\n') break;
-            i += Character.charCount(cp);
+    private static final class FontState {
+        final long epoch;
+        final MsdfTextLayout.Face regular, medium, semibold, mediaBrands;
+        final LinkedHashMap<LayoutKey, MsdfTextLayout> layouts = new LinkedHashMap<>(128, 0.75f, true);
+        int cachedCharacters;
 
-            ResolvedGlyph resolved = resolveGlyph(font, cp);
-            if (resolved == null) continue;
-            MsdfFont glyphFont = resolved.font();
-            MsdfFont.Glyph glyph = resolved.glyph();
+        FontState(long epoch) {
+            this.epoch = epoch;
+            Map<String, MsdfFont> fonts = MsdfFont.loadFaces();
+            MsdfFont r = fonts.get("regular"), m = fonts.get("medium"), s = fonts.get("semibold");
+            MsdfFont b = fonts.get("media-brands"), f = fonts.get("fallback-symbols");
+            regular = new MsdfTextLayout.Face(r, r, m, s, b, f);
+            medium = new MsdfTextLayout.Face(m, r, m, s, b, f);
+            semibold = new MsdfTextLayout.Face(s, r, m, s, b, f);
+            mediaBrands = new MsdfTextLayout.Face(b, r, m, s, b, f);
+        }
 
-            if (glyph.drawable()) {
-                Identifier texture = glyphFont.texture();
-                if (activeTexture != null && !activeTexture.equals(texture)) {
-                    flushRun(graphics, pose, activeTexture, run, scissor);
-                    run = new ArrayList<>(Math.min(96, Math.max(0, text.length() - i)));
-                }
-                activeTexture = texture;
-
-                float x0 = cursorX + glyph.xOffset() * fontSize;
-                float y0 = baselineY + glyph.yOffset() * fontSize;
-                run.add(new MsdfTextRunRenderState.GlyphQuad(
-                        x0,
-                        y0,
-                        glyph.width() * fontSize,
-                        glyph.height() * fontSize,
-                        glyph.u0(),
-                        glyph.v0(),
-                        glyph.u1(),
-                        glyph.v1(),
-                        color
-                ));
+        MsdfTextLayout layout(String text, MsdfTextLayout.Face face) {
+            if (text.length() > MAX_CACHED_TEXT_LENGTH) return MsdfTextLayout.create(face, text);
+            LayoutKey key = new LayoutKey(text, face);
+            MsdfTextLayout cached = layouts.get(key);
+            if (cached != null) return cached;
+            MsdfTextLayout layout = MsdfTextLayout.create(face, text);
+            layouts.put(key, layout);
+            cachedCharacters += text.length();
+            while (layouts.size() > LAYOUT_CACHE_LIMIT || cachedCharacters > LAYOUT_CACHE_CHAR_BUDGET) {
+                var iterator = layouts.keySet().iterator();
+                cachedCharacters -= iterator.next().text().length();
+                iterator.remove();
             }
-
-            cursorX += glyph.advance() * fontSize;
+            return layout;
         }
 
-        flushRun(graphics, pose, activeTexture, run, scissor);
+        MsdfTextLayout.Face select(String face) {
+            if (face == null) return regular;
+            String f = face.toLowerCase(Locale.ROOT);
+            if (f.contains("media") || f.contains("brand") || f.contains("social") || f.contains("icon")) return mediaBrands;
+            if (f.contains("semibold") || f.contains("semi_bold") || f.contains("bold") || f.contains("title")) return semibold;
+            if (f.contains("medium") || f.contains("selected")) return medium;
+            return regular;
+        }
     }
-
-    private void flushRun(GuiGraphicsExtractor graphics, Matrix3x2f pose, Identifier texture,
-                          List<MsdfTextRunRenderState.GlyphQuad> run, ScreenRectangle scissor) {
-        if (texture == null || run.isEmpty()) return;
-        graphics.guiRenderState.addGuiElement(new MsdfTextRunRenderState(
-                pose,
-                texture,
-                List.copyOf(run),
-                scissor
-        ));
-    }
-
-    private ResolvedGlyph resolveGlyph(MsdfFont preferredFont, int codepoint) {
-        MsdfFont.Glyph glyph = preferredFont.glyphOrNull(codepoint);
-        if (glyph != null) return new ResolvedGlyph(preferredFont, glyph);
-
-        if (preferredFont != regular) {
-            glyph = regular.glyphOrNull(codepoint);
-            if (glyph != null) return new ResolvedGlyph(regular, glyph);
-        }
-        if (preferredFont != medium) {
-            glyph = medium.glyphOrNull(codepoint);
-            if (glyph != null) return new ResolvedGlyph(medium, glyph);
-        }
-        if (preferredFont != semibold) {
-            glyph = semibold.glyphOrNull(codepoint);
-            if (glyph != null) return new ResolvedGlyph(semibold, glyph);
-        }
-
-        if (mediaBrands != null && preferredFont != mediaBrands) {
-            glyph = mediaBrands.glyphOrNull(codepoint);
-            if (glyph != null) return new ResolvedGlyph(mediaBrands, glyph);
-        }
-
-        glyph = fallbackSymbols.glyphOrNull(codepoint);
-        if (glyph != null) return new ResolvedGlyph(fallbackSymbols, glyph);
-
-        glyph = fallbackSymbols.fallbackGlyph();
-        if (glyph != null) return new ResolvedGlyph(fallbackSymbols, glyph);
-
-        glyph = preferredFont.fallbackGlyph();
-        return glyph != null ? new ResolvedGlyph(preferredFont, glyph) : null;
-    }
-
-    private MsdfFont selectFont(String face) {
-        if (face == null) return regular;
-        String f = face.toLowerCase(Locale.ROOT);
-        if ((f.contains("media") || f.contains("brand") || f.contains("social") || f.contains("icon")) && mediaBrands != null) return mediaBrands;
-        if (f.contains("semibold") || f.contains("semi_bold") || f.contains("bold") || f.contains("title")) return semibold;
-        if (f.contains("medium") || f.contains("selected")) return medium;
-        return regular;
-    }
-
-    private record MetricsKey(String text, float fontSize, MsdfFont font) {}
-    private record ResolvedGlyph(MsdfFont font, MsdfFont.Glyph glyph) {}
 }

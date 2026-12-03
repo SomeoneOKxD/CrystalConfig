@@ -7,3 +7,13 @@ crystal-config/src/main/java/dev/someoneok/crystalconfig/render/TextureBatchRend
 crystal-config/src/main/java/dev/someoneok/crystalconfig/render/text/MsdfTextRunRenderState.java whitespace=cr-at-eol
 docs/RENDER_UTILS_SCREEN_GUIDE.md whitespace=cr-at-eol
 gradle/wrapper/gradle-wrapper.properties whitespace=cr-at-eol
+crystal-config/src/main/java/dev/someoneok/crystalconfig/render/ConfigScreen.java whitespace=cr-at-eol
+crystal-config/src/main/java/dev/someoneok/crystalconfig/render/FabricUiRenderBackend.java whitespace=cr-at-eol
+crystal-config/src/main/resources/fabric.mod.json whitespace=cr-at-eol
+.gitattributes whitespace=cr-at-eol
+
+# Generated font metadata: exact bytes, compact binary patches.
+crystal-config/src/main/resources/assets/crystalconfig/msdf/shared.json -text -diff
+crystal-config/src/main/java/dev/someoneok/crystalconfig/render/text/MsdfTextLayout.java whitespace=cr-at-eol
+tools/verify_release_artifacts.py whitespace=cr-at-eol
+tools/test_sdl_input_translation.py whitespace=cr-at-eol

@@ -31,15 +31,16 @@ public final class TextUtils {
         if (maxWidth <= 0 || measureWidth.applyAsDouble(ELLIPSIS) > maxWidth) return "";
 
         int low = 0;
-        int high = text.length();
+        int high = text.codePointCount(0, text.length());
         while (low < high) {
             int middle = (low + high + 1) >>> 1;
-            if (measureWidth.applyAsDouble(text.substring(0, middle) + ELLIPSIS) <= maxWidth) {
+            int end = text.offsetByCodePoints(0, middle);
+            if (measureWidth.applyAsDouble(text.substring(0, end) + ELLIPSIS) <= maxWidth) {
                 low = middle;
             } else {
                 high = middle - 1;
             }
         }
-        return text.substring(0, low) + ELLIPSIS;
+        return text.substring(0, text.offsetByCodePoints(0, low)) + ELLIPSIS;
     }
 }

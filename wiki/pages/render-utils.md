@@ -82,6 +82,19 @@ draw.toggle(toggleBounds, toggleAmount, UiControlState.HOVERED);
 draw.checkbox(checkBounds, checkAmount, UiControlState.NORMAL);
 ```
 
+## MSDF text rendering
+
+The text helpers use CrystalConfig's custom MSDF renderer, not Minecraft's vanilla font. All five logical font faces (regular, medium, semibold, fallback symbols, and media brands) share one texture. The renderer automatically resolves missing glyphs through its bundled faces.
+
+```java
+draw.text("§a69.42M/240M§c❤", 12, 12);
+draw.text("✦ 250  ⚡ 300", 12, 28);
+```
+
+Use `measureText(...)`, `centeredText(...)`, and `rightAlignedText(...)` inside the same render callback for consistent sizing and alignment. The renderer applies OpenType pair kerning within each logical face, and measurement and drawing share the same glyph layout. Formatting can split a string into separate text segments, so kerning and batching do not necessarily extend across formatting boundaries.
+
+Unicode coverage, formatting codes, and unsupported characters are documented in [Text formatting]({{ '/pages/text-formatting/' | relative_url }}). The font renderer does not require any additional runtime font libraries or setup by consuming mods.
+
 ## Text and number inputs
 
 The input helpers render fields but never own or save the value:
@@ -126,6 +139,10 @@ private final MinecraftUiRenderUtils ui = MinecraftUiRenderUtils.create()
 
 The helper API writes into CrystalConfig's existing `DrawList`. Compatible SDF rectangles are still z-sorted and batched before the Fabric backend receives them, and text uses the same cached MSDF font renderer as config screens. Reuse the renderer instance instead of constructing one every frame.
 
+The MSDF renderer caches complete text layouts, not just measurements. Glyph positions, UVs and bounds are stored in normalized font units, so measurement, foreground and shadow rendering can reuse the same layout at different sizes, positions and colors. Glyph lookup tables are built when fonts load, rather than repeatedly searching fallback faces. Mixed text and symbols within a drawable text segment share one texture run per pass.
+
+The layout cache is bounded by 512 entries and 32,768 UTF-16 code units in total. Strings longer than 256 UTF-16 code units are still rendered but are not retained in the cache. Eviction uses least-recently-used ordering; dynamically changing strings are safe to draw without manually clearing the cache.
+
 For mostly-static screens, cached-frame replay is also available:
 
 ```java
@@ -136,4 +153,4 @@ private final MinecraftUiRenderUtils ui = MinecraftUiRenderUtils.create()
 ui.invalidate();
 ```
 
-The first render records the already-batched backend operations. Unchanged frames replay them without rerunning the draw callback or rebuilding/sorting the command list. Viewport/theme/scale/text-shadow changes rebuild automatically. Invalidate mouse-dependent hover state and every advancing animation frame yourself; application updates should stay outside the draw callback because cached replay skips it.
+The first render records the already-batched backend operations. Unchanged frames replay them without rerunning the draw callback or rebuilding/sorting the command list. Viewport/theme/scale/text-shadow changes and successful resource reloads rebuild automatically. Resource reloads (including F3+T) also invalidate the font metadata, layout cache and texture setups; the font state is rebuilt lazily on the render thread. Invalidate mouse-dependent hover state and every advancing animation frame yourself; application updates should stay outside the draw callback because cached replay skips it.

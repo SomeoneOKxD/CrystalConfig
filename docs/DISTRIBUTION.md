@@ -33,6 +33,45 @@ Replace `<version>` with an official release tag from `SomeoneOKxD/CrystalConfig
 
 CrystalConfig requires Fabric Loader **0.18.5+** on 26.1 and **0.19.5+** on 26.2/26.3. The metadata is generated from each Stonecutter node's `gradle.properties`.
 
+## Local development with Maven Local
+
+For maintainer testing without publishing a release tag, run from the official CrystalConfig checkout:
+
+```bash
+./gradlew publishModToMavenLocal
+```
+
+This publishes the same three version-specific coordinates as JitPack, plus the 26.1 compatibility alias, using `v<mod_version>` locally (e.g. `com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:v1.5`). It installs both the shaded binary and combined sources jars. On the JitPack builder, the supplied `VERSION` is still used verbatim, including branch or commit versions. Project metadata and distributable jar filenames are unchanged. The former local-only `dev.someoneok:crystal-config-<minecraft_version>:<mod_version>` coordinates are no longer published; existing copies in Maven Local are not removed.
+
+In the consuming mod, add the following repository **before** its existing JitPack repository, keeping the dependency declaration unchanged. This optional property prevents local artifacts from silently replacing official releases in normal builds:
+
+```kotlin
+repositories {
+    if (providers.gradleProperty("useLocalCrystalConfig").orNull == "true") {
+        mavenLocal {
+            content {
+                includeGroup("com.github.SomeoneOKxD.CrystalConfig")
+                includeModule("com.github.SomeoneOKxD", "CrystalConfig")
+            }
+        }
+    }
+    maven("https://jitpack.io")
+}
+```
+
+Keep the consumer's other repositories. If the consumer declares dependency repositories in `settings.gradle.kts` instead, add the local repository there before JitPack. The consumer's dependency version must match `v<mod_version>` in the CrystalConfig checkout.
+
+Build the consuming mod locally with `./gradlew clean build -PuseLocalCrystalConfig=true --refresh-dependencies`. Omit the property for public releases. Maven Local is for maintainer testing only, not an alternative public distribution channel.
+
+To compare Maven Local artifacts against the collected release jars, run both tasks in CrystalConfig and pass the published version to the existing verifier:
+
+```bash
+./gradlew buildModWithSources publishModToMavenLocal
+python3 tools/verify_release_artifacts.py --maven-version v1.5
+```
+
+Replace `v1.5` with `v<mod_version>` from `gradle.properties`.
+
 ## Fabric metadata
 
 When CrystalConfig is required at runtime, add it to the consuming mod's `fabric.mod.json`:
@@ -65,6 +104,12 @@ For each supported Minecraft version (`26.1`, `26.2`, and `26.3`):
 - `crystal-config-<mod_version>-mc<minecraft_version>-sources.jar` — combined sources for IDE navigation.
 
 Do not upload `*-dev.jar` or `*-javadoc.jar` as the main release artifact.
+
+The runtime JAR contains only the shared PNG/JSON font assets, while source
+JARs omit generated font data entirely. No source TTFs or font generation tools
+are included. `tools/verify_release_artifacts.py` verifies this inventory, checks
+that the assets match the committed files byte-for-byte, and reports their
+compressed payload size. Run a clean build after changing assets.
 
 ## Maintainer CI notes
 
@@ -101,7 +146,8 @@ For local validation, after `./gradlew buildModWithSources`, run:
 ```bash
 python3 tools/validate_shader_sources.py              # requires glslangValidator (glslang-tools)
 python3 tools/test_sdl_input_translation.py             # requires javac
-python3 tools/verify_release_artifacts.py --mod-version 1.4
+python3 tools/regenerate_msdf_fonts.py --verify-only
+python3 tools/verify_release_artifacts.py
 ```
 
 ## Publishing a release

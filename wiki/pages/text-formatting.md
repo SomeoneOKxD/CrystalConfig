@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Text formatting
-description: Minecraft legacy formatting codes supported by CrystalConfig labels and descriptions.
+description: Minecraft legacy formatting codes, Unicode symbols, and MSDF glyph coverage for CrystalConfig text.
 ---
 
 # Text formatting
@@ -30,6 +30,39 @@ section.toggle(
         "§7Turns the §bHUD §7on or off."
 );
 ```
+
+## Unicode and icons
+
+CrystalConfig's custom MSDF renderer supports an expanded set of Latin and Greek characters, typography, currencies, mathematical symbols, arrows, and monochrome UI icons. Symbols are resolved automatically through the bundled font faces; no special font selection is needed for common hearts or SkyBlock-style symbols.
+
+| Category | Examples |
+|---|---|
+| Hearts | `♡` `♥` `❤` |
+| SkyBlock-style symbols | `✦` `✧` `✯` `☠` `❈` `❁` `☣` `☘` `⚡` `❂` |
+| Arrows and status indicators | `←` `↑` `→` `↓` `✓` `✔` `⚠` |
+| Mathematics and currencies | `∞` `≈` `≠` `≤` `≥` `±` `√` `€` `£` `¥` |
+| Other icons | `🛡` `🗡` `🔒` `🏆` `💰` |
+
+Combine Unicode symbols with legacy formatting just like normal text:
+
+```java
+String health = "§a69.42M/240M§c❤";
+
+// Inside a MinecraftUiRenderUtils render callback:
+draw.text(health, 12, 12);
+```
+
+The numbers render in green and the heart in red. Use `draw.text(...)` for formatting-aware text and `draw.plainText(...)` when formatting codes should remain literal. See [Custom screen rendering utils]({{ '/pages/render-utils/' | relative_url }}) for the full rendering API.
+
+Variation selectors are ignored during MSDF layout, so `❤` (`U+2764`) and `❤️` (`U+2764 U+FE0F`) render as the same single heart. Supported icons, including supplementary Unicode characters, use the current text color rather than full-color emoji artwork.
+
+### Coverage and limitations
+
+The bundled atlas is a pre-generated subset, not a complete Unicode font. Unsupported characters use a replacement glyph (normally `U+FFFD`). There is no fallback to Minecraft's vanilla font. For example, the current atlas does not include `⚙` (`U+2699`) or `⚔` (`U+2694`). Full-color emoji, contextual shaping, ligatures, bidirectional layout, and complex-script shaping are not supported.
+
+The dedicated media/brand icons use font-specific Private Use Area code points. Use the constants in `dev.someoneok.crystalconfig.icons.MediaBrandIcons` instead of assuming those code points have the same meaning in another font.
+
+If supported symbols such as `❤` appear as `?` or a replacement glyph, first check that your runtime or shaded mod jar actually contains the updated CrystalConfig assets. See [Checking bundled font assets]({{ '/pages/distribution/' | relative_url }}#checking-bundled-font-assets).
 
 ## Colors
 

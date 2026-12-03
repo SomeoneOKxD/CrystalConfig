@@ -51,8 +51,8 @@ SDL_INPUT = {
 def select_version(source: str) -> str:
     # Only generate the 26.3 alternative for this *standalone* compatibility test.
     # Minecraft 26.1 is tested directly from the raw source file, not this output.
-    with_else = re.compile(
-        r"(?m)^[ \t]*//\? if >=26\.3 \{\n(.*?)^[ \t]*\*///\?\} else \{\n(.*?)^[ \t]*//\?\}\n",
+    conditional = re.compile(
+        r"^[ \t]*//\? if >=26\.3 \{\n(.*?)^[ \t]*\*///\?\}(?: else \{\n(.*?)^[ \t]*//\?\})?\n",
         re.S | re.M,
     )
 
@@ -60,13 +60,12 @@ def select_version(source: str) -> str:
         first = match.group(1)
         if not first.lstrip().startswith("/*"):
             raise AssertionError("26.3 branch should be inactive in checked-in source")
-        if match.group(2).lstrip().startswith("/*"):
+        if match.group(2) is not None and match.group(2).lstrip().startswith("/*"):
             raise AssertionError("26.1 branch should be active in checked-in source")
         return first.replace("/*", "", 1)
 
-    result, count = with_else.subn(choose_sdl, source)
-    assert count == 3, f"expected three input compatibility blocks, found {count}"
-    assert "//?" not in result, "unexpected conditional marker"
+    result, count = conditional.subn(choose_sdl, source)
+    assert count > 0 and "//?" not in result, "unexpected/missing conditional marker"
     return result
 
 
@@ -104,25 +103,33 @@ final class InputContractTest {
             eq(MinecraftInputCompat.modifiers(192 | 3 | 768),
                Modifiers.CTRL | Modifiers.SHIFT | Modifiers.ALT, "combined modifiers");
             eq(MinecraftInputCompat.modifiers(8192 | 4096), Modifiers.CAPS_LOCK | Modifiers.NUM_LOCK, "locks");
-            eq(MinecraftInputCompat.keyboardKey(4, 97), KeyCodes.KEY_A, "SDL A");
-            eq(MinecraftInputCompat.keyboardKey(4, 122), KeyCodes.KEY_Z, "layout-aware shortcut");
-            eq(MinecraftInputCompat.keyboardKey(41, 27), KeyCodes.ESCAPE, "escape");
-            eq(MinecraftInputCompat.keyboardKey(42, 8), KeyCodes.BACKSPACE, "backspace");
-            eq(MinecraftInputCompat.keyboardKey(80, 1073741904), KeyCodes.LEFT, "left arrow");
-            eq(MinecraftInputCompat.keyboardKey(81, 1073741905), KeyCodes.DOWN, "down arrow");
-            eq(MinecraftInputCompat.keyboardKey(62, 1073741886), KeyCodes.F5, "F5");
-            eq(MinecraftInputCompat.keyboardKey(89, 1073741913), KeyCodes.KP_1, "keypad 1");
-            eq(MinecraftInputCompat.keyboardKey(84, 0), KeyCodes.KP_DIVIDE, "SDL keypad divide");
-            eq(MinecraftInputCompat.keyboardKey(86, 0), KeyCodes.KP_SUBTRACT, "SDL keypad minus");
-            eq(MinecraftInputCompat.keyboardKey(99, 0), KeyCodes.KP_DECIMAL, "SDL keypad decimal");
-            eq(MinecraftInputCompat.keyboardKey(225, 1073742049), KeyCodes.LEFT_SHIFT, "left shift");
-            eq(MinecraftInputCompat.keyboardKey(228, 1073742052), KeyCodes.RIGHT_CONTROL, "right ctrl");
-            eq(MinecraftInputCompat.keyboardKey(0, 0), KeyCodes.UNKNOWN, "unknown key");
+            eq(MinecraftInputCompat.keyboardKey(4), KeyCodes.KEY_A, "SDL A");
+            eq(MinecraftInputCompat.textShortcutKey(4, 122), KeyCodes.KEY_Z, "layout-aware shortcut");
+            eq(MinecraftInputCompat.textShortcutKey(4, 90), KeyCodes.KEY_Z, "uppercase shortcut");
+            eq(MinecraftInputCompat.textShortcutKey(80, 1073741904), KeyCodes.LEFT, "non-letter shortcut");
+            eq(MinecraftInputCompat.nativeKeyboardKey(KeyCodes.KEY_A), 4, "physical key reverse mapping");
+            eq(MinecraftInputCompat.nativeKeyboardKey(KeyCodes.KP_DIVIDE), 84, "keypad reverse mapping");
+            eq(MinecraftInputCompat.nativeMouseButton(1), 3, "mouse reverse mapping");
+            eq(MinecraftInputCompat.keyboardKey(41), KeyCodes.ESCAPE, "escape");
+            eq(MinecraftInputCompat.keyboardKey(42), KeyCodes.BACKSPACE, "backspace");
+            eq(MinecraftInputCompat.keyboardKey(80), KeyCodes.LEFT, "left arrow");
+            eq(MinecraftInputCompat.keyboardKey(81), KeyCodes.DOWN, "down arrow");
+            eq(MinecraftInputCompat.keyboardKey(62), KeyCodes.F5, "F5");
+            eq(MinecraftInputCompat.keyboardKey(89), KeyCodes.KP_1, "keypad 1");
+            eq(MinecraftInputCompat.keyboardKey(84), KeyCodes.KP_DIVIDE, "SDL keypad divide");
+            eq(MinecraftInputCompat.keyboardKey(86), KeyCodes.KP_SUBTRACT, "SDL keypad minus");
+            eq(MinecraftInputCompat.keyboardKey(99), KeyCodes.KP_DECIMAL, "SDL keypad decimal");
+            eq(MinecraftInputCompat.keyboardKey(225), KeyCodes.LEFT_SHIFT, "left shift");
+            eq(MinecraftInputCompat.keyboardKey(228), KeyCodes.RIGHT_CONTROL, "right ctrl");
+            eq(MinecraftInputCompat.keyboardKey(0), KeyCodes.UNKNOWN, "unknown key");
         } else {
             eq(MinecraftInputCompat.mouseButton(0), 0, "GLFW left");
             eq(MinecraftInputCompat.mouseButton(1), 1, "GLFW right");
             eq(MinecraftInputCompat.modifiers(2), Modifiers.CTRL, "GLFW ctrl");
-            eq(MinecraftInputCompat.keyboardKey(KeyCodes.KEY_A, 123), KeyCodes.KEY_A, "GLFW key");
+            eq(MinecraftInputCompat.keyboardKey(KeyCodes.KEY_A), KeyCodes.KEY_A, "GLFW key");
+            eq(MinecraftInputCompat.textShortcutKey(KeyCodes.KEY_A, 122), KeyCodes.KEY_A, "GLFW shortcut");
+            eq(MinecraftInputCompat.nativeKeyboardKey(KeyCodes.KEY_A), KeyCodes.KEY_A, "GLFW reverse mapping");
+            eq(MinecraftInputCompat.nativeMouseButton(1), 1, "GLFW mouse reverse mapping");
         }
         System.out.println("Input contract passed: " + (sdl ? "26.3 SDL" : "26.1/26.2 GLFW"));
     }

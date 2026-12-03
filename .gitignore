@@ -3,9 +3,10 @@
 build/
 */build/
 
-# Python release-verification tooling
+# Python development tooling
 __pycache__/
 *.pyc
+.venv/
 
 # Java / Kotlin
 *.class
@@ -67,3 +68,4 @@ local.properties
 
 # Stonecutter-generated per-version source trees
 crystal-config/versions/*/src/
+config-tester/versions/*/src/

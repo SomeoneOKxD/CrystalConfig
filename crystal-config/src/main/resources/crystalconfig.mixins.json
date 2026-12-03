@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.someoneok.crystalconfig.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientResourceReloadMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
