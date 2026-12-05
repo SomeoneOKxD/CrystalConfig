@@ -34,8 +34,28 @@ assert ':crystal-config:${version}:publishToMavenLocal' in root_build
 assert 'register<Copy>("buildAndCollect")' in node_build
 assert 'create<MavenPublication>("versioned")' in node_build
 
-for path in ("jitpack.yml", ".github/workflows/build-mod.yml", "docs/DISTRIBUTION.md"):
+# Both CI entry points delegate to the same executable install script. Check
+# their actual command lines, then check the Gradle invocation in that script.
+entrypoints = {
+    "jitpack.yml": "- bash tools/jitpack_install.sh",
+    ".github/workflows/build-mod.yml": "run: bash tools/jitpack_install.sh",
+}
+for path, command in entrypoints.items():
     value = (root / path).read_text(encoding="utf-8")
     assert "chiseledPublishToMavenLocal" not in value, f"Obsolete task in {path}"
-    assert "publishModToMavenLocal" in value, f"New publication task missing in {path}"
+    assert command in (line.strip() for line in value.splitlines()), f"Shared JitPack install command missing in {path}"
+
+path = "tools/jitpack_install.sh"
+install = (root / path).read_text(encoding="utf-8")
+assert "chiseledPublishToMavenLocal" not in install, f"Obsolete task in {path}"
+commands = {line.strip() for line in install.splitlines()}
+assert "./gradlew --no-daemon buildModWithSources publishModToMavenLocal --stacktrace" in commands, \
+    f"Build/publication command missing in {path}"
+assert '"$PYTHON" tools/verify_release_artifacts.py --mod-version "$MOD_VERSION" --maven-version "$VERSION"' in commands, \
+    f"Maven artifact verification missing in {path}"
+
+path = "docs/DISTRIBUTION.md"
+value = (root / path).read_text(encoding="utf-8")
+assert "chiseledPublishToMavenLocal" not in value, f"Obsolete task in {path}"
+assert "publishModToMavenLocal" in value, f"New publication task missing in {path}"
 print("Gradle task wiring OK: " + ", ".join(configured))

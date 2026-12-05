@@ -115,7 +115,7 @@ compressed payload size. Run a clean build after changing assets.
 
 The `Build and release CrystalConfig mod` workflow at `.github/workflows/build-mod.yml` builds all three Stonecutter library nodes and all three config-tester nodes on pushes, pull requests, tags, and manual dispatches. It compiles the tester as a consumer against each library version and compiles and links the GLSL shaders using `glslangValidator`, validates generated mod metadata, shaded classes, version-specific shaders/access wideners, sources, and JitPack Maven Local publications, then uploads the artifacts. See `tools/validate_shader_sources.py`, `tools/test_sdl_input_translation.py`, and `tools/verify_release_artifacts.py`. Build jobs (including pull requests) have read-only repository permissions; only the gated release job receives `contents: write`. These checks **do not** execute Minecraft's runtime renderer.
 
-The root `jitpack.yml` prepares Java 25, builds all six distributable jars, publishes the Maven modules, and independently verifies the published POMs and jar hashes on the JitPack builder. Its Gradle command is:
+JitPack detects Java 25, and the root `jitpack.yml` invokes `bash tools/jitpack_install.sh` in a separate shell. The same script is used by the GitHub Actions Maven publication smoke test. It builds all six distributable jars, publishes the Maven modules, and independently verifies the published POMs and jar hashes with Python 3.10 or newer. The shared script runs this Gradle command:
 
 ```bash
 ./gradlew --no-daemon buildModWithSources publishModToMavenLocal --stacktrace
