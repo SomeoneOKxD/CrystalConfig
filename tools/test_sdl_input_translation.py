@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CLASS = ROOT / "crystal-config/src/main/java/dev/someoneok/crystalconfig/render/MinecraftInputCompat.java"
 INPUT_ROOT = ROOT / "core/src/main/java/dev/someoneok/crystalconfig/input"
+COMPONENT_ROOT = INPUT_ROOT.parent / "components"
 
 # SDL3 scancodes referenced in com.mojang.blaze3d.platform.InputConstants.
 SDL_SCANCODES = {
@@ -80,12 +81,69 @@ def main() -> None:
     stub += "\n}\n"
     harness = r'''package dev.someoneok.crystalconfig.render;
 import dev.someoneok.crystalconfig.input.*;
+import dev.someoneok.crystalconfig.components.*;
 final class InputContractTest {
     private static void eq(int actual, int expected, String message) {
         if (actual != expected) throw new AssertionError(message + ": " + actual + " != " + expected);
     }
-    public static void main(String[] args) {
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+    private static void assertUnbound(Keybind bind) {
+        check(bind.isNone(), "unbound type");
+        check(!bind.isKeyboardKey() && !bind.isMouseButton(), "unbound is not an input type");
+        eq(bind.keyCode(), Keybind.UNBOUND, "unbound stable code");
+        eq(bind.glfwKey(), Keybind.UNBOUND, "unbound keyboard accessor");
+        eq(bind.glfwMouseButton(), Keybind.UNBOUND, "unbound mouse accessor");
+        check(!bind.matchesKey(-1) && !bind.matchesKey(Keybind.UNBOUND), "unknown keys cannot match");
+        check(!bind.matchesMouse(-1) && !bind.matchesMouse(Keybind.UNBOUND), "unknown buttons cannot match");
+        check(bind.display().equals("None") && bind.displayName().equals("None"), "unbound display");
+        check(bind.equals(Keybind.none()) && Keybind.none().equals(bind), "canonical equality");
+        eq(bind.hashCode(), Keybind.none().hashCode(), "canonical hash");
+    }
+    public static void main(String[] args) throws ReflectiveOperationException {
         boolean sdl = Boolean.parseBoolean(args[0]);
+        eq(KeyCodes.UNKNOWN, -1, "platform unknown stays -1");
+        check(Keybind.UNBOUND != KeyCodes.UNKNOWN, "separate unknown and unbound values");
+        assertUnbound(Keybind.none());
+        assertUnbound(Keybind.glfwKey(-1));
+        assertUnbound(new Keybind(-1, "Unknown", true));
+        assertUnbound(new Keybind(999, "Unsupported"));
+        // Gson's reflective deserialization bypasses constructors. Reproduce the
+        // legacy saved fields directly, without depending on a Gson download.
+        Keybind legacy = Keybind.none();
+        var code = Keybind.class.getDeclaredField("keyCode");
+        code.setAccessible(true);
+        code.setInt(legacy, -1);
+        var name = Keybind.class.getDeclaredField("displayName");
+        name.setAccessible(true);
+        name.set(legacy, "Unknown");
+        assertUnbound(legacy);
+        check(!KeybindUtils.matchesKey(null, -1) && !KeybindUtils.matchesMouse(null, -1), "null binding");
+        Keybind keyboard = Keybind.glfwKey(KeyCodes.KEY_A);
+        check(keyboard.isKeyboardKey() && !keyboard.isNone(), "keyboard type");
+        check(keyboard.matchesKey(KeyCodes.KEY_A) && !keyboard.matchesKey(-1), "keyboard matching");
+        eq(keyboard.glfwMouseButton(), Keybind.UNBOUND, "keyboard has no mouse button");
+        for (int button = 0; button < 8; button++) {
+            Keybind mouse = Keybind.glfwKey(button);
+            check(mouse.isMouseButton() && !mouse.isNone(), "mouse type");
+            check(mouse.matchesMouse(button) && !mouse.matchesKey(button) && !mouse.matchesKey(-1), "mouse matching");
+            eq(mouse.glfwKey(), Keybind.UNBOUND, "mouse has no keyboard key");
+            eq(mouse.glfwMouseButton(), button, "mouse accessor");
+        }
+        eq(MinecraftInputCompat.keyboardKey(-1), KeyCodes.UNKNOWN, "Fn unknown input");
+        eq(MinecraftInputCompat.keyboardKey(Keybind.UNBOUND), KeyCodes.UNKNOWN, "sentinel is not an event");
+        eq(MinecraftInputCompat.mouseButton(-1), -1, "unknown mouse input");
+        eq(MinecraftInputCompat.mouseButton(Keybind.UNBOUND), -1, "sentinel is not a mouse event");
+        for (Keybind bind : new Keybind[] { Keybind.none(), legacy, Keybind.glfwKey(0) }) {
+            int unknown = MinecraftInputCompat.keyboardKey(-1);
+            check(bind.keyCode() != unknown && bind.glfwKey() != unknown, "raw equality cannot trigger on Fn");
+            check(!KeybindUtils.matchesKey(bind, unknown), "safe matcher cannot trigger on Fn");
+            eq(MinecraftInputCompat.nativeKeyboardKey(bind.glfwKey()), Keybind.UNBOUND, "native conversion preserves absent key");
+        }
+        eq(MinecraftInputCompat.nativeKeyboardKey(-1), Keybind.UNBOUND, "legacy unknown has no native mapping");
+        eq(MinecraftInputCompat.nativeMouseButton(-1), Keybind.UNBOUND, "unknown button has no native mapping");
+        eq(MinecraftInputCompat.nativeMouseButton(keyboard.glfwMouseButton()), Keybind.UNBOUND, "native conversion preserves absent button");
         if (sdl) {
             eq(MinecraftInputCompat.mouseButton(1), 0, "SDL left");
             eq(MinecraftInputCompat.mouseButton(3), 1, "SDL right");
@@ -122,6 +180,7 @@ final class InputContractTest {
             eq(MinecraftInputCompat.keyboardKey(225), KeyCodes.LEFT_SHIFT, "left shift");
             eq(MinecraftInputCompat.keyboardKey(228), KeyCodes.RIGHT_CONTROL, "right ctrl");
             eq(MinecraftInputCompat.keyboardKey(0), KeyCodes.UNKNOWN, "unknown key");
+            eq(MinecraftInputCompat.nativeKeyboardKey(KeyCodes.F25), Keybind.UNBOUND, "unmapped SDL key");
         } else {
             eq(MinecraftInputCompat.mouseButton(0), 0, "GLFW left");
             eq(MinecraftInputCompat.mouseButton(1), 1, "GLFW right");
@@ -155,6 +214,7 @@ final class InputContractTest {
                 "javac", "-encoding", "UTF-8", "-d", str(classes),
                 str(java), str(source), str(driver),
                 *(str(INPUT_ROOT / n) for n in ("KeyCodes.java", "Modifiers.java", "MouseButton.java")),
+                *(str(COMPONENT_ROOT / n) for n in ("Keybind.java", "KeybindUtils.java")),
             ], check=True)
             subprocess.run(["java", "-cp", str(classes),
                             "dev.someoneok.crystalconfig.render.InputContractTest",

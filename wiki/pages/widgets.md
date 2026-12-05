@@ -196,7 +196,9 @@ if (bind.isKeyboardKey()) {
 }
 ```
 
-For event-driven input, use `matchesGlfwKey(key)` or `matchesGlfwMouseButton(button)`. All GLFW mouse buttons 0-7 are assignable, including left, right, and middle.
+For event-driven input, use `bind.matchesKey(key)` or `bind.matchesMouse(button)` with stable GLFW-compatible codes. The null-safe `KeybindUtils.matchesKey(bind, key)` and `KeybindUtils.matchesMouse(bind, button)` helpers are also available. In Minecraft, convert native events with `MinecraftInputCompat.keyboardKey(event.key())` or `MinecraftInputCompat.mouseButton(event.buttonInfo().button())` first; 26.3 uses SDL codes. All stable mouse buttons 0-7 are supported.
+
+`Keybind.UNBOUND` (`Integer.MIN_VALUE`) is distinct from `KeyCodes.UNKNOWN` (`-1`), which can be emitted by the platform for unsupported keys such as Fn. Use `bind.isNone()` rather than comparing to `-1`. Legacy saved `-1` bindings remain unbound. `keyCode()` returns `UNBOUND` for an unbound binding, and `glfwKey()` / `glfwMouseButton()` return `UNBOUND` when the binding is not of the requested type. Never poll a native input API with this sentinel. `MinecraftInputCompat.nativeKeyboardKey()` and `nativeMouseButton()` also return `UNBOUND` when no native mapping exists; check this before polling. On 26.3, use the native mapping for polling rather than passing stable codes directly to SDL.
 
 ## Dropdowns
 

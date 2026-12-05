@@ -169,7 +169,7 @@ public static final MutableState<String> uuid = new MutableState<>("");
 
 `@ConfigKeybind` accepts two input-policy options:
 
-- `disallowNone = true` prevents Backspace and Delete from changing the binding to `None`. Escape always cancels listening without changing the current binding.
+- `disallowNone = true` makes Escape cancel listening without clearing the binding. Otherwise Escape clears the binding to `None`.
 - `allowMouseButtons = false` restricts assignment to keyboard keys. Mouse clicks are consumed while the selector is listening, but they do not change the binding. The default is `true`, so mouse buttons are assignable unless explicitly disabled.
 
 ```java
@@ -194,7 +194,9 @@ if (bind.isKeyboardKey()) {
 }
 ```
 
-`matchesGlfwKey(int)` and `matchesGlfwMouseButton(int)` are also available for event-driven input handling. Left, right, middle, and mouse buttons 4-8 are supported.
+For event-driven input, use `bind.matchesKey(key)` or `bind.matchesMouse(button)` with stable GLFW-compatible codes. The null-safe `KeybindUtils.matchesKey(bind, key)` and `KeybindUtils.matchesMouse(bind, button)` helpers are also available. In Minecraft, convert native events with `MinecraftInputCompat.keyboardKey(event.key())` or `MinecraftInputCompat.mouseButton(event.buttonInfo().button())` first; 26.3 uses SDL codes. All stable mouse buttons 0-7 are supported.
+
+`Keybind.UNBOUND` (`Integer.MIN_VALUE`) is distinct from `KeyCodes.UNKNOWN` (`-1`), which can be emitted by the platform for unsupported keys such as Fn. Use `bind.isNone()` rather than comparing to `-1`. Legacy saved `-1` bindings remain unbound. `keyCode()` returns `UNBOUND` for an unbound binding, and `glfwKey()` / `glfwMouseButton()` return `UNBOUND` when the binding is not of the requested type. Never poll a native input API with this sentinel. `MinecraftInputCompat.nativeKeyboardKey()` and `nativeMouseButton()` also return `UNBOUND` when no native mapping exists; check this before polling. On 26.3, use the native mapping for polling rather than passing stable codes directly to SDL.
 
 ## Dropdowns
 

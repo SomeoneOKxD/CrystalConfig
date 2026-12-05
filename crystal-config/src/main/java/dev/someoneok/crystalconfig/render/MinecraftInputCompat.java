@@ -1,6 +1,8 @@
 package dev.someoneok.crystalconfig.render;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.someoneok.crystalconfig.components.Keybind;
+import dev.someoneok.crystalconfig.components.KeybindUtils;
 import dev.someoneok.crystalconfig.input.KeyCodes;
 import dev.someoneok.crystalconfig.input.Modifiers;
 //? if >=26.3 {
@@ -146,15 +148,16 @@ public final class MinecraftInputCompat {
         //? if >=26.3 {
         /*return NATIVE_TO_KEY.getOrDefault(nativePhysicalKey, KeyCodes.UNKNOWN);
         *///?} else {
-        return nativePhysicalKey;
+        return KeybindUtils.isKey(nativePhysicalKey) ? nativePhysicalKey : KeyCodes.UNKNOWN;
         //?}
     }
 
+    /** Native keyboard code, or Keybind.UNBOUND if there is no corresponding native key. */
     public static int nativeKeyboardKey(int stableKey) {
         //? if >=26.3 {
-        /*return KEY_TO_NATIVE.getOrDefault(stableKey, KeyCodes.UNKNOWN);
+        /*return KEY_TO_NATIVE.getOrDefault(stableKey, Keybind.UNBOUND);
         *///?} else {
-        return stableKey;
+        return KeybindUtils.isKey(stableKey) ? stableKey : Keybind.UNBOUND;
         //?}
     }
 
@@ -184,10 +187,11 @@ public final class MinecraftInputCompat {
             default -> -1;
         };
         *///?} else {
-        return nativeButton;
+        return KeybindUtils.isMouseButton(nativeButton) ? nativeButton : -1;
         //?}
     }
 
+    /** Native mouse button, or Keybind.UNBOUND if there is no corresponding native button. */
     public static int nativeMouseButton(int stableButton) {
         //? if >=26.3 {
         /*return switch (stableButton) {
@@ -199,10 +203,10 @@ public final class MinecraftInputCompat {
             case 5 -> InputConstants.MOUSE_BUTTON_6;
             case 6 -> InputConstants.MOUSE_BUTTON_7;
             case 7 -> InputConstants.MOUSE_BUTTON_8;
-            default -> -1;
+            default -> Keybind.UNBOUND;
         };
         *///?} else {
-        return stableButton;
+        return KeybindUtils.isMouseButton(stableButton) ? stableButton : Keybind.UNBOUND;
         //?}
     }
 

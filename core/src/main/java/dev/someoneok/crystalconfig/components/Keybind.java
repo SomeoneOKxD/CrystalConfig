@@ -1,10 +1,10 @@
 package dev.someoneok.crystalconfig.components;
 
-import dev.someoneok.crystalconfig.input.KeyCodes;
-
 import java.util.Objects;
 
 public final class Keybind {
+    public static final int UNBOUND = Integer.MIN_VALUE;
+
     private final int keyCode;
     private final String displayName;
     private final boolean mouse;
@@ -14,15 +14,16 @@ public final class Keybind {
     }
 
     public Keybind(int keyCode, String displayName, boolean mouse) {
-        this.keyCode = keyCode;
-        this.mouse = mouse;
-        this.displayName = mouse
+        boolean valid = mouse ? KeybindUtils.isMouseButton(keyCode) : KeybindUtils.isKey(keyCode);
+        this.keyCode = valid ? keyCode : UNBOUND;
+        this.mouse = valid && mouse;
+        this.displayName = !valid ? "None" : mouse
                 ? KeybindUtils.mouseButtonDisplayName(keyCode)
                 : KeybindUtils.keyDisplayName(keyCode, displayName);
     }
 
     public static Keybind none() {
-        return new Keybind(KeyCodes.UNKNOWN, "None", false);
+        return new Keybind(UNBOUND, "None", false);
     }
 
     public static Keybind glfwKey(int keyCode) {
@@ -39,19 +40,19 @@ public final class Keybind {
     }
 
     public int keyCode() {
-        return keyCode;
+        return isNone() ? UNBOUND : keyCode;
     }
 
     public String displayName() {
-        return displayName;
+        return isNone() ? "None" : displayName;
     }
 
     public int glfwKey() {
-        return isKeyboardKey() ? keyCode : KeyCodes.UNKNOWN;
+        return isKeyboardKey() ? keyCode : UNBOUND;
     }
 
     public int glfwMouseButton() {
-        return isMouseButton() ? keyCode : -1;
+        return isMouseButton() ? keyCode : UNBOUND;
     }
 
     public boolean isKeyboardKey() {
@@ -63,7 +64,7 @@ public final class Keybind {
     }
 
     public boolean isNone() {
-        return !mouse && keyCode == KeyCodes.UNKNOWN;
+        return !isKeyboardKey() && !isMouseButton();
     }
 
     public boolean matchesKey(int key) {
@@ -75,23 +76,24 @@ public final class Keybind {
     }
 
     public String display() {
-        return isNone() ? "None" : displayName;
+        return displayName();
     }
 
     @Override
     public boolean equals(Object object) {
         if (this == object) return true;
         if (!(object instanceof Keybind other)) return false;
-        return keyCode == other.keyCode && mouse == other.mouse && Objects.equals(displayName, other.displayName);
+        return keyCode() == other.keyCode() && isMouseButton() == other.isMouseButton()
+                && Objects.equals(displayName(), other.displayName());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(keyCode, displayName, mouse);
+        return Objects.hash(keyCode(), displayName(), isMouseButton());
     }
 
     @Override
     public String toString() {
-        return "Keybind[keyCode=" + keyCode + ", displayName=" + displayName + ", mouse=" + mouse + ']';
+        return "Keybind[keyCode=" + keyCode() + ", displayName=" + displayName() + ", mouse=" + isMouseButton() + ']';
     }
 }
