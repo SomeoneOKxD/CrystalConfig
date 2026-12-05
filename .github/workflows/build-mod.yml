@@ -129,11 +129,7 @@ jobs:
         env:
           JITPACK: "true"
           VERSION: ${{ steps.version.outputs.tag }}
-          MOD_VERSION: ${{ steps.version.outputs.mod_version }}
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon publishModToMavenLocal --stacktrace
-          python3 tools/verify_release_artifacts.py --mod-version "$MOD_VERSION" --maven-version "$VERSION"
+        run: bash tools/jitpack_install.sh
 
       - name: Upload mod and sources
         uses: actions/upload-artifact@v6

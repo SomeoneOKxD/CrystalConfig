@@ -17,3 +17,6 @@ crystal-config/src/main/resources/assets/crystalconfig/msdf/shared.json -text -d
 crystal-config/src/main/java/dev/someoneok/crystalconfig/render/text/MsdfTextLayout.java whitespace=cr-at-eol
 tools/verify_release_artifacts.py whitespace=cr-at-eol
 tools/test_sdl_input_translation.py whitespace=cr-at-eol
+
+# Always use LF for the JitPack Bash entry point.
+tools/jitpack_install.sh text eol=lf
