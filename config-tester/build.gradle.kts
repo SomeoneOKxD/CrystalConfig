@@ -1,8 +1,11 @@
+import org.gradle.language.jvm.tasks.ProcessResources
+
 plugins {
     id("net.fabricmc.fabric-loom")
 }
 
 val controller = project(":config-tester")
+val fabricModJsonTemplate = controller.file("src/main/resources/fabric.mod.json")
 val mc = sc.current.version
 val fabricLoader = property("loader_version") as String
 val fabricApi = property("fabric_api_version") as String
@@ -28,12 +31,12 @@ dependencies {
 loom {
     enableTransitiveAccessWideners.set(false)
 
-    fabricModJsonPath = controller.file("src/main/resources/fabric.mod.json")
+    fabricModJsonPath = fabricModJsonTemplate
     runConfigs.named("client") {
-        isIdeConfigGenerated = false
+        generateRunConfig.set(false)
     }
     runConfigs.named("server") {
-        isIdeConfigGenerated = false
+        generateRunConfig.set(false)
     }
 }
 
@@ -52,12 +55,17 @@ tasks {
         inputs.property("minecraft_version", mc)
         inputs.property("loader_version", fabricLoader)
         inputs.property("fabric_api_version", fabricApi)
-        filesMatching("fabric.mod.json") {
-            expand(mapOf(
-                "version" to testerVersion,
-                "minecraft_version" to mc,
-                "loader_version" to fabricLoader
-            ))
+        inputs.file(fabricModJsonTemplate)
+
+        // Keep resource filtering out of IntelliJ's Gradle import model.
+        doLast {
+            val metadata = (this as ProcessResources).destinationDir.resolve("fabric.mod.json")
+            metadata.writeText(
+                fabricModJsonTemplate.readText()
+                    .replace("\${version}", testerVersion)
+                    .replace("\${minecraft_version}", mc)
+                    .replace("\${loader_version}", fabricLoader)
+            )
         }
     }
     jar {

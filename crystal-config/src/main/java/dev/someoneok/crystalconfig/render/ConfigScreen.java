@@ -70,8 +70,16 @@ public final class ConfigScreen extends Screen {
     }
 
     @Override
+    //? if <26.4 {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
         super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+    //?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float tickDelta = graphics.partialTicks();
+    *///?}
         fabricAdapter.viewport(width, height, 1.0f);
         long fontEpoch = MsdfTextRenderer.resourceEpoch();
         if (fontEpoch != lastFontEpoch) {
@@ -259,7 +267,7 @@ public final class ConfigScreen extends Screen {
         float elapsed = (now - lastCustomRenderNs) / 1_000_000_000.0f;
         if (Float.isNaN(elapsed) || Float.isInfinite(elapsed) || elapsed <= 0.0f) return fallback;
 
-        return Math.max(1.0f / 240.0f, Math.min(0.10f, elapsed));
+        return Math.min(0.10f, elapsed);
     }
 
     private void markRenderedNow(float scale, long now) {

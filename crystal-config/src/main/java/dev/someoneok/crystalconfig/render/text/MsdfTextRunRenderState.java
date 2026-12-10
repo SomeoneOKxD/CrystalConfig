@@ -2,8 +2,12 @@ package dev.someoneok.crystalconfig.render.text;
 
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?}
+//? if >=26.3 && <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 //? if <26.3 {
@@ -41,7 +45,11 @@ record MsdfTextRunRenderState(
     static void clearTextureSetups() { cachedTextureSetup = null; }
 
     @Override
+    //? if <26.4 {
     public RenderPipeline pipeline() {
+    //?} else {
+    /*public GuiPipeline pipeline() {
+    *///?}
         return SdfUiRender.MSDF_TEXT_PIPELINE;
     }
 
@@ -49,7 +57,11 @@ record MsdfTextRunRenderState(
     public TextureSetup textureSetup() {
         Identifier texture = run.texture();
         var tex = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        //? if <26.4 {
         var textureView = tex.getTextureView();
+        //?} else {
+        /*var textureView = tex.textureView();
+        *///?}
 
         CachedTextureSetup cached = cachedTextureSetup;
         if (cached != null && cached.textureView() == textureView) {

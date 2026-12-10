@@ -120,8 +120,15 @@ public final class RenderShowcaseScreen extends Screen {
     }
 
     @Override
+    //? if <26.4 {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
         super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+    //?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    *///?}
 
         long now = System.nanoTime();
         float deltaSeconds = lastFrameNs == 0 ? 0.016f : Math.min(0.05f, Math.max(0, (now - lastFrameNs) / 1_000_000_000f));

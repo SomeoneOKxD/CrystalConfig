@@ -1,4 +1,5 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
     id("net.fabricmc.fabric-loom")
@@ -36,15 +37,14 @@ configurations.implementation.get().extendsFrom(shadowImpl)
 
 val controllerDirectory = controller.layout.projectDirectory
 val sharedResourcesDirectory = controllerDirectory.dir("src/main/resources")
-val compatibilityResourcesDirectory = controllerDirectory.dir("src/compat/$minecraftVersion/resources")
-val accessWidenerFile = controllerDirectory.file(
-    when (minecraftVersion) {
-        "26.1" -> "src/compat/26.1/crystalconfig.accesswidener"
-        "26.2" -> "src/compat/26.2/crystalconfig.accesswidener"
-        "26.3" -> "src/compat/26.3/crystalconfig.accesswidener"
-        else -> error("Unsupported Minecraft version: $minecraftVersion")
-    }
-)
+val fabricModJsonTemplate = sharedResourcesDirectory.file("fabric.mod.json").asFile
+val compatibilityVersion = when (minecraftVersion) {
+    "26.1", "26.2", "26.3" -> minecraftVersion
+    "26.4" -> "26.3"
+    else -> error("Unsupported Minecraft version: $minecraftVersion")
+}
+val compatibilityResourcesDirectory = controllerDirectory.dir("src/compat/$compatibilityVersion/resources")
+val accessWidenerFile = controllerDirectory.file("src/compat/$minecraftVersion/crystalconfig.accesswidener")
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
@@ -56,11 +56,11 @@ dependencies {
 }
 
 loom {
-    fabricModJsonPath = controller.file("src/main/resources/fabric.mod.json")
+    fabricModJsonPath = fabricModJsonTemplate
     accessWidenerPath = accessWidenerFile.asFile
 
-    runConfigs.named("client") { isIdeConfigGenerated = false }
-    runConfigs.named("server") { isIdeConfigGenerated = false }
+    runConfigs.named("client") { generateRunConfig.set(false) }
+    runConfigs.named("server") { generateRunConfig.set(false) }
 }
 
 java {
@@ -84,19 +84,19 @@ tasks {
         inputs.property("loader_version", loaderVersion)
         inputs.property("minecraft_version", minecraftVersion)
 
-        filesMatching("fabric.mod.json") {
-            expand(
-                mapOf(
-                    "version" to modVersion,
-                    "loader_version" to loaderVersion,
-                    "minecraft_version" to minecraftVersion,
-                )
-            )
-        }
+        inputs.file(fabricModJsonTemplate)
 
         from(compatibilityResourcesDirectory)
-        from(accessWidenerFile) {
-            rename { "crystalconfig.accesswidener" }
+        from(accessWidenerFile)
+
+        doLast {
+            val metadata = (this as ProcessResources).destinationDir.resolve("fabric.mod.json")
+            metadata.writeText(
+                fabricModJsonTemplate.readText()
+                    .replace("\${version}", modVersion)
+                    .replace("\${loader_version}", loaderVersion)
+                    .replace("\${minecraft_version}", minecraftVersion)
+            )
         }
     }
 
@@ -140,9 +140,7 @@ tasks {
 
         from(sourceSets.main.get().allSource)
         from(compatibilityResourcesDirectory)
-        from(accessWidenerFile) {
-            rename { "crystalconfig.accesswidener" }
-        }
+        from(accessWidenerFile)
 
         from(core.extensions.getByType<SourceSetContainer>()["main"].allSource)
         from(bridge.extensions.getByType<SourceSetContainer>()["main"].allSource)

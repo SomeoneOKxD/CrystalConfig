@@ -2,8 +2,12 @@ package dev.someoneok.crystalconfig.render;
 
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?}
+//? if >=26.3 && <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -15,7 +19,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public record SdfRectBatchRenderState(
+        //? if <26.4 {
         RenderPipeline pipeline,
+        //?} else {
+        /*GuiPipeline pipeline,
+        *///?}
         TextureSetup textureSetup,
         Matrix3x2f pose,
         List<RectQuad> rects,

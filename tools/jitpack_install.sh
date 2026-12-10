@@ -59,7 +59,7 @@ fi
 "$PYTHON" --version
 java -version
 
-# Build all six distributable JARs, then publish the versioned modules
+# Build all distributable JARs, then publish the versioned modules
 # and Minecraft 26.1 compatibility alias. Do not mask failures.
 ./gradlew --no-daemon buildModWithSources publishModToMavenLocal --stacktrace
 "$PYTHON" tools/verify_release_artifacts.py --mod-version "$MOD_VERSION" --maven-version "$VERSION"

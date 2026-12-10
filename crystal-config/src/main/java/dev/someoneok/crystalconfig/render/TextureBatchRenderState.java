@@ -2,8 +2,12 @@ package dev.someoneok.crystalconfig.render;
 
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?}
+//? if >=26.3 && <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 //? if <26.3 {
@@ -15,7 +19,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -50,14 +56,23 @@ public record TextureBatchRenderState(
     }
 
     @Override
+    //? if <26.4 {
     public RenderPipeline pipeline() {
         return RenderPipelines.GUI_TEXTURED;
+    //?} else {
+    /*public GuiPipeline pipeline() {
+        return GuiPipeline.TEXTURED;
+    *///?}
     }
 
     @Override
     public TextureSetup textureSetup() {
         var tex = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        //? if <26.4 {
         var textureView = tex.getTextureView();
+        //?} else {
+        /*var textureView = tex.textureView();
+        *///?}
         TextureKey key = new TextureKey(texture, filter);
         CachedTextureSetup cached = TEXTURE_SETUPS.get(key);
         if (cached != null && cached.textureView() == textureView) return cached.textureSetup();

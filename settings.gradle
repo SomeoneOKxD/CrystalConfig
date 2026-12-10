@@ -42,12 +42,12 @@ stonecutter {
     centralScript = 'build.gradle.kts'
 
     create('crystal-config') {
-        versions('26.1', '26.2', '26.3')
+        versions('26.1', '26.2', '26.3', '26.4')
         vcsVersion = '26.1'
     }
 
     create('config-tester') {
-        versions('26.1', '26.2', '26.3')
+        versions('26.1', '26.2', '26.3', '26.4')
         vcsVersion = '26.1'
     }
 }

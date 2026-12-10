@@ -26,7 +26,7 @@ subprojects {
 }
 
 // Keep this list in sync with the versions in settings.gradle.
-def crystalConfigVersions = ['26.1', '26.2', '26.3']
+def crystalConfigVersions = ['26.1', '26.2', '26.3', '26.4']
 
 tasks.register('buildModWithSources') {
     group = 'build'
@@ -43,7 +43,7 @@ tasks.register('publishModToMavenLocal') {
 // Build all version-specific testing mods from the same source tree.
 tasks.register('buildConfigTester') {
     group = 'build'
-    description = 'Build and collect 26.1, 26.2, and 26.3 CrystalConfig tester jars.'
+    description = 'Build and collect CrystalConfig tester jars for every supported Minecraft version.'
     dependsOn crystalConfigVersions.collect { version -> ":config-tester:${version}:buildAndCollect" }
 }
 
