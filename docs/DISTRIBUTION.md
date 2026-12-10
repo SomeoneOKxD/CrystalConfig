@@ -26,12 +26,13 @@ dependencies {
     implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.1:<version>")
     // implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.2:<version>")
     // implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:<version>")
+    // implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.4:<version>")
 }
 ```
 
-Replace `<version>` with an official release tag from `SomeoneOKxD/CrystalConfig`, for example `v1.4`. A single release tag publishes all three Minecraft variants. `CrystalConfig:<version>` is retained as a compatibility alias for the 26.1 artifact. For Minecraft 26.1+ use `implementation(...)` with Fabric Loom's no-remap plugin; the old `modImplementation(...)` convention is for older remapping-based projects.
+Replace `<version>` with an official release tag from `SomeoneOKxD/CrystalConfig`, for example `v1.4`. A single release tag publishes all four Minecraft variants. `CrystalConfig:<version>` is retained as a compatibility alias for the 26.1 artifact. For Minecraft 26.1+ use `implementation(...)` with Fabric Loom's no-remap plugin; the old `modImplementation(...)` convention is for older remapping-based projects.
 
-CrystalConfig requires Fabric Loader **0.18.5+** on 26.1 and **0.19.5+** on 26.2/26.3. The metadata is generated from each Stonecutter node's `gradle.properties`.
+CrystalConfig requires Fabric Loader **0.18.5+** on 26.1, **0.19.5+** on 26.2/26.3, and **0.20.1+** on 26.4. The metadata is generated from each Stonecutter node's `gradle.properties`.
 
 ## Local development with Maven Local
 
@@ -41,7 +42,7 @@ For maintainer testing without publishing a release tag, run from the official C
 ./gradlew publishModToMavenLocal
 ```
 
-This publishes the same three version-specific coordinates as JitPack, plus the 26.1 compatibility alias, using `v<mod_version>` locally (e.g. `com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:v1.5`). It installs both the shaded binary and combined sources jars. On the JitPack builder, the supplied `VERSION` is still used verbatim, including branch or commit versions. Project metadata and distributable jar filenames are unchanged. The former local-only `dev.someoneok:crystal-config-<minecraft_version>:<mod_version>` coordinates are no longer published; existing copies in Maven Local are not removed.
+This publishes the same four version-specific coordinates as JitPack, plus the 26.1 compatibility alias, using `v<mod_version>` locally (e.g. `com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:v1.5`). It installs both the shaded binary and combined sources jars. On the JitPack builder, the supplied `VERSION` is still used verbatim, including branch or commit versions. Project metadata and distributable jar filenames are unchanged. The former local-only `dev.someoneok:crystal-config-<minecraft_version>:<mod_version>` coordinates are no longer published; existing copies in Maven Local are not removed.
 
 In the consuming mod, add the following repository **before** its existing JitPack repository, keeping the dependency declaration unchanged. This optional property prevents local artifacts from silently replacing official releases in normal builds:
 
@@ -98,7 +99,7 @@ Build the official local release artifacts with:
 
 The relevant outputs are written to `crystal-config/build/libs/`:
 
-For each supported Minecraft version (`26.1`, `26.2`, and `26.3`):
+For each supported Minecraft version (`26.1`, `26.2`, `26.3`, and `26.4`):
 
 - `crystal-config-<mod_version>-mc<minecraft_version>.jar` — shaded Fabric mod jar for distribution.
 - `crystal-config-<mod_version>-mc<minecraft_version>-sources.jar` — combined sources for IDE navigation.
@@ -113,9 +114,9 @@ compressed payload size. Run a clean build after changing assets.
 
 ## Maintainer CI notes
 
-The `Build and release CrystalConfig mod` workflow at `.github/workflows/build-mod.yml` builds all three Stonecutter library nodes and all three config-tester nodes on pushes, pull requests, tags, and manual dispatches. It compiles the tester as a consumer against each library version and compiles and links the GLSL shaders using `glslangValidator`, validates generated mod metadata, shaded classes, version-specific shaders/access wideners, sources, and JitPack Maven Local publications, then uploads the artifacts. See `tools/validate_shader_sources.py`, `tools/test_sdl_input_translation.py`, and `tools/verify_release_artifacts.py`. Build jobs (including pull requests) have read-only repository permissions; only the gated release job receives `contents: write`. These checks **do not** execute Minecraft's runtime renderer.
+The `Build and release CrystalConfig mod` workflow at `.github/workflows/build-mod.yml` builds all four Stonecutter library nodes and all four config-tester nodes on pushes, pull requests, tags, and manual dispatches. It compiles the tester as a consumer against each library version and compiles and links the GLSL shaders using `glslangValidator`, validates generated mod metadata, shaded classes, version-specific shaders/access wideners, sources, and JitPack Maven Local publications, then uploads the artifacts. See `tools/validate_shader_sources.py`, `tools/test_sdl_input_translation.py`, and `tools/verify_release_artifacts.py`. Build jobs (including pull requests) have read-only repository permissions; only the gated release job receives `contents: write`. These checks **do not** execute Minecraft's runtime renderer.
 
-JitPack detects Java 25, and the root `jitpack.yml` invokes `bash tools/jitpack_install.sh` in a separate shell. The same script is used by the GitHub Actions Maven publication smoke test. It builds all six distributable jars, publishes the Maven modules, and independently verifies the published POMs and jar hashes with Python 3.10 or newer. The shared script runs this Gradle command:
+JitPack detects Java 25, and the root `jitpack.yml` invokes `bash tools/jitpack_install.sh` in a separate shell. The same script is used by the GitHub Actions Maven publication smoke test. It builds all eight distributable jars, publishes the Maven modules, and independently verifies the published POMs and jar hashes with Python 3.10 or newer. The shared script runs this Gradle command:
 
 ```bash
 ./gradlew --no-daemon buildModWithSources publishModToMavenLocal --stacktrace
@@ -127,17 +128,18 @@ Each Stonecutter node publishes `shadowJar` as the main artifact and its combine
 com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.1:<version>
 com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.2:<version>
 com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:<version>
+com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.4:<version>
 ```
 
 JitPack is expected to expose individual modules under `com.github.SomeoneOKxD.CrystalConfig` after the release tag has been pushed and built. Verify the remote POM and JAR for each module on jitpack.io; local Maven publication tests do not prove JitPack has served them. The `com.github.SomeoneOKxD:CrystalConfig:<version>` Maven Local publication is intended as a 26.1 compatibility alias, but the remote root coordinate also needs checking because JitPack can synthesize an aggregate module for multi-module builds.
 
 ## Runtime test checklist (required before publishing)
 
-CI shader checks catch source-level GLSL syntax/linkage problems, but they cannot verify real game rendering, texture sampling, GPU pipelines, or scissoring. For **each** of Minecraft 26.1, 26.2, and 26.3:
+CI shader checks catch source-level GLSL syntax/linkage problems, but they cannot verify real game rendering, texture sampling, GPU pipelines, or scissoring. For **each** of Minecraft 26.1, 26.2, 26.3, and 26.4:
 
-1. Launch a clean Fabric client with Java 25, the correct Minecraft version, and the matching minimum Fabric Loader (26.1: 0.18.5; 26.2/26.3: 0.19.5). Load that version's built shaded CrystalConfig jar, together with a development/consumer mod capable of opening a CrystalConfig config screen.
+1. Launch a clean Fabric client with Java 25, the correct Minecraft version, and the matching minimum Fabric Loader (26.1: 0.18.5; 26.2/26.3: 0.19.5; 26.4: 0.20.1). Load that version's built shaded CrystalConfig jar, together with a development/consumer mod capable of opening a CrystalConfig config screen.
 2. Open a screen that exercises normal and MSDF text, rounded SDF rectangles, gradients, lines/borders, images, text input, and nested clipped/scrolling areas. Resize the window and change GUI scale while the screen is open.
-3. Exercise SDL/GLFW inputs: left/right/middle click, drag, wheel, arrow keys, Backspace/Delete, Enter/Escape, and Ctrl+A/C/V/X in the main text field, search bar, searchable dropdowns, profile name input, sound picker numeric inputs, and color-picker hex editor. Check that keybind recording captures keyboard and mouse input and that Shift, Ctrl, and Super work on both sides of the keyboard. On 26.3 test with a non-US keyboard layout and IME, if available; confirm character input resumes when focusing a text field and stops when leaving it or closing the screen.
+3. Exercise SDL/GLFW inputs: left/right/middle click, drag, wheel, arrow keys, Backspace/Delete, Enter/Escape, and Ctrl+A/C/V/X in the main text field, search bar, searchable dropdowns, profile name input, sound picker numeric inputs, and color-picker hex editor. Check that keybind recording captures keyboard and mouse input and that Shift, Ctrl, and Super work on both sides of the keyboard. On 26.3 and 26.4 test with a non-US keyboard layout and IME, if available; confirm character input resumes when focusing a text field and stops when leaving it or closing the screen.
 4. Check `latest.log` for shader compilation, linkage, access-widener, mixin, or renderer errors; verify that the UI is visible, correctly clipped, interactive, and free of obvious rendering corruption. Where both graphics backends are supported, test them both.
 5. Save the logs and record the tested Minecraft, Loader, and graphics backend versions. Do not approve the release until each version passes.
 
@@ -156,4 +158,4 @@ Pushes to `main`/`master` **build and verify**, but **do not automatically creat
 
 ### Recreating an existing JitPack tag
 
-JitPack builds from the Git tag. If a broken multi-version tag such as `v1.3` already exists, either bump `mod_version` or run the workflow manually with **`publish_release`**, **`runtime_tested`**, and **`force_recreate_release`** enabled after retesting all three builds. Moving an existing tag may need a JitPack rebuild or cache invalidation; publishing a new version is safer.
+JitPack builds from the Git tag. If a broken multi-version tag such as `v1.3` already exists, either bump `mod_version` or run the workflow manually with **`publish_release`**, **`runtime_tested`**, and **`force_recreate_release`** enabled after retesting all four builds. Moving an existing tag may need a JitPack rebuild or cache invalidation; publishing a new version is safer.

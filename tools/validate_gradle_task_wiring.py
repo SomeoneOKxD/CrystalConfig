@@ -3,7 +3,7 @@
 
 The source of truth for the version list is settings.gradle. This check
 prevents a version being added to Stonecutter but omitted from our release
-aggregation, and blocks obsolete Stonecutter 0.6 task APIs.
+aggregation or tester CI matrix, and blocks obsolete Stonecutter 0.6 task APIs.
 """
 from pathlib import Path
 import re
@@ -22,6 +22,18 @@ configured = parse_versions(settings_match.group(1))
 aggregated = parse_versions(root_match.group(1))
 assert configured and len(configured) == len(set(configured)), f"Invalid Stonecutter versions: {configured}"
 assert configured == aggregated, f"Aggregation differs from Stonecutter: {configured} != {aggregated}"
+
+# The tester has its own Stonecutter tree and per-version CI build matrix.
+# Neither may omit a version that the library supports.
+tester_settings_match = re.search(r"create\(['\"]config-tester['\"]\)\s*\{\s*versions\(\s*([^)]*)\)", settings)
+assert tester_settings_match, "Missing config-tester Stonecutter version list"
+tester_configured = parse_versions(tester_settings_match.group(1))
+assert tester_configured == configured, f"Tester versions differ from library: {tester_configured} != {configured}"
+tester_workflow = (root / ".github/workflows/test-config-tester.yml").read_text(encoding="utf-8")
+matrix_match = re.search(r"(?m)^\s*minecraft:\s*\[([^]]*)\]\s*$", tester_workflow)
+assert matrix_match, "Missing config-tester CI version matrix"
+matrix = parse_versions(matrix_match.group(1))
+assert matrix == tester_configured, f"Tester CI matrix differs from Stonecutter: {matrix} != {tester_configured}"
 
 for removed_api in ("registerChiseled", "stonecutter.chiseled", "ofTask("):
     # Ignore comments in the controller, search code lines only.

@@ -8,12 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish after manually testing rendering on 26.1, 26.2, and 26.3"
+        description: "Publish after manually testing rendering on 26.1, 26.2, 26.3, and 26.4"
         required: false
         default: false
         type: boolean
       runtime_tested:
-        description: "I completed the runtime test checklist in docs/DISTRIBUTION.md for all three versions"
+        description: "I completed the runtime test checklist in docs/DISTRIBUTION.md for all four versions"
         required: false
         default: false
         type: boolean
@@ -76,7 +76,7 @@ jobs:
           fi
 
           TAG="v${MOD_VERSION}"
-          RELEASE_NAME="CrystalConfig ${MOD_VERSION} (Minecraft 26.1, 26.2, 26.3)"
+          RELEASE_NAME="CrystalConfig ${MOD_VERSION} (Minecraft 26.1, 26.2, 26.3, 26.4)"
 
           # A pushed tag must correspond to the exact source version it builds.
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${GITHUB_REF_NAME:-}" != "$TAG" ]; then
@@ -98,7 +98,7 @@ jobs:
             sudo apt-get install -y --no-install-recommends glslang-tools
           fi
 
-      - name: Compile and link shaders for every Minecraft version
+      - name: Compile and link all distinct Minecraft shader sources
         run: python3 tools/validate_shader_sources.py
 
       - name: Validate Stonecutter 0.9 task wiring
@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RUNTIME_TESTED" != "true" ]; then
-            echo "Runtime rendering tests must be completed for 26.1, 26.2, and 26.3 before publishing (see docs/DISTRIBUTION.md)." >&2
+            echo "Runtime rendering tests must be completed for 26.1, 26.2, 26.3, and 26.4 before publishing (see docs/DISTRIBUTION.md)." >&2
             exit 1
           fi
           case "$GITHUB_REF" in
@@ -222,8 +222,8 @@ jobs:
           git push origin "${RELEASE_TAG}"
 
           cat > release-notes.md <<EOF_NOTES
-          Official CrystalConfig release for Minecraft 26.1, 26.2, and 26.3.
-          Release was manually approved after runtime shader/UI testing on all three versions.
+          Official CrystalConfig release for Minecraft 26.1, 26.2, 26.3, and 26.4.
+          Release was manually approved after runtime shader/UI testing on all four versions.
 
           Pick the artifact matching the Minecraft version of the consuming mod (Fabric Loom no-remap):
 
@@ -231,6 +231,7 @@ jobs:
           implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.1:${RELEASE_TAG}")
           implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.2:${RELEASE_TAG}")
           implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.3:${RELEASE_TAG}")
+          implementation("com.github.SomeoneOKxD.CrystalConfig:CrystalConfig-26.4:${RELEASE_TAG}")
           \`\`\`
 
           The legacy \`CrystalConfig\` artifact remains an alias of the Minecraft 26.1 build:
@@ -242,7 +243,7 @@ jobs:
           Built from:
 
           - mod_version: ${MOD_VERSION}
-          - Minecraft versions: 26.1, 26.2, 26.3
+          - Minecraft versions: 26.1, 26.2, 26.3, 26.4
           - tag: ${RELEASE_TAG}
           EOF_NOTES
 
