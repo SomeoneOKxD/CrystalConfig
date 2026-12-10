@@ -56,8 +56,8 @@ def sha256(file: Path) -> str:
 
 def verify_jar(file: Path, mc: str, mod_version: str, source_root: Path, sources: bool) -> None:
     required_file(file)
-    # Match the temporary 26.4 compatibility resource selection in build.gradle.kts.
-    compatibility_version = "26.3" if mc == "26.4" else mc
+    # 26.4 shares the 26.3 shaders, but each version has its own access widener.
+    shader_version = "26.3" if mc == "26.4" else mc
     try:
         with ZipFile(file) as archive:
             corrupt = archive.testzip()
@@ -74,13 +74,13 @@ def verify_jar(file: Path, mc: str, mod_version: str, source_root: Path, sources
             for shader in SHADERS:
                 entry = SHADER_PREFIX + shader
                 require(entry in name_set, f"{file}: missing {entry}")
-                expected_file = source_root / "crystal-config" / "src" / "compat" / compatibility_version / "resources" / entry
+                expected_file = source_root / "crystal-config" / "src" / "compat" / shader_version / "resources" / entry
                 required_file(expected_file)
                 require(archive.read(entry) == expected_file.read_bytes(),
                         f"{file}: shader {entry} doesn't match the {mc} source")
             require("crystalconfig.accesswidener" in name_set, f"{file}: missing access widener")
             widener = archive.read("crystalconfig.accesswidener")
-            expected_widener = source_root / "crystal-config" / "src" / "compat" / compatibility_version / "crystalconfig.accesswidener"
+            expected_widener = source_root / "crystal-config" / "src" / "compat" / mc / "crystalconfig.accesswidener"
             require(widener == expected_widener.read_bytes(), f"{file}: wrong access widener for {mc}")
             require(widener.startswith(b"accessWidener v2 official"), f"{file}: access widener isn't in official namespace")
             if sources:
